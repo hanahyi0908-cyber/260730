@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A안 · B안 계약 시뮬레이터</title>
+<style>
+  :root{
+    --bg:#F5F6F8; --surface:#FFFFFF; --ink:#1B2230; --muted:#6B7484;
+    --line:#E4E7EC; --cherry:#7A2140; --cherry-strong:#A62C55; --cherry-tint:#FBF3F6;
+    --indigo:#2C3E6B; --indigo-strong:#3D5499; --indigo-tint:#F1F4FB;
+    --amber:#B07A2E; --amber-tint:#FBF6EC; --good:#1E6B4F; --bad:#9A3131;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{font-size:15px;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Malgun Gothic','Segoe UI',sans-serif;
+    line-height:1.55; padding:28px 20px 60px;
+  }
+  .wrap{max-width:1120px; margin:0 auto;}
+  .eyebrow{font-size:.72rem; letter-spacing:.14em; color:var(--cherry); font-weight:700; text-transform:uppercase;}
+  h1{font-size:1.5rem; font-weight:800; letter-spacing:-.02em; margin:.25rem 0 .3rem;}
+  .sub{color:var(--muted); font-size:.88rem; max-width:680px;}
+
+  .grid{display:grid; grid-template-columns:300px 1fr; gap:20px; align-items:start; margin-top:22px;}
+  @media(max-width:900px){ .grid{grid-template-columns:1fr;} }
+
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 20px 20px;}
+  .card h2{font-size:.8rem; font-weight:700; letter-spacing:.06em; color:var(--muted); text-transform:uppercase; margin-bottom:13px;}
+
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  .field-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px;}
+  .field label{font-size:.85rem; font-weight:600;}
+  .field .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--cherry); font-size:.9rem;}
+  input[type=range]{width:100%; accent-color:var(--cherry); height:22px; cursor:pointer;}
+  .hint{font-size:.71rem; color:var(--muted); margin-top:2px;}
+  details.adv{margin-top:14px; border-top:1px dashed var(--line); padding-top:11px;}
+  details.adv summary{font-size:.77rem; color:var(--muted); cursor:pointer; user-select:none;}
+  details.adv[open] summary{margin-bottom:11px;}
+
+  /* trigger verdict strip */
+  .trigger-strip{
+    border-radius:14px; padding:14px 18px; margin-bottom:18px;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    border:1px solid var(--line); background:var(--surface);
+  }
+  .trigger-strip.pass{background:#F0F7F3; border-color:#CFE5D8;}
+  .trigger-strip.grace{background:var(--amber-tint); border-color:#EEDFC4;}
+  .trigger-strip.fail{background:#FAF1F1; border-color:#EBD2D2;}
+  .t-badge{font-size:.78rem; font-weight:800; padding:4px 12px; border-radius:999px; letter-spacing:.03em; white-space:nowrap;}
+  .pass .t-badge{background:var(--good); color:#fff;}
+  .grace .t-badge{background:var(--amber); color:#fff;}
+  .fail .t-badge{background:var(--bad); color:#fff;}
+  .t-text{font-size:.84rem; color:var(--ink);}
+  .t-text b{font-variant-numeric:tabular-nums;}
+
+  /* plan cards */
+  .plans{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  @media(max-width:900px){ .plans{grid-template-columns:1fr;} }
+  .plan{border-radius:14px; border:1px solid var(--line); background:var(--surface); overflow:hidden;}
+  .plan-head{padding:13px 18px; display:flex; justify-content:space-between; align-items:center;}
+  .plan-a .plan-head{background:var(--cherry-tint); border-bottom:1px solid #EBD3DC;}
+  .plan-b .plan-head{background:var(--indigo-tint); border-bottom:1px solid #D8DFF0;}
+  .plan-name{font-weight:800; font-size:1rem;}
+  .plan-a .plan-name{color:var(--cherry);}
+  .plan-b .plan-name{color:var(--indigo);}
+  .plan-spec{font-size:.72rem; color:var(--muted); text-align:right; line-height:1.4;}
+  .plan-body{padding:16px 18px 18px;}
+
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;}
+  .stat{border:1px solid var(--line); border-radius:10px; padding:10px 12px;}
+  .s-label{font-size:.68rem; color:var(--muted); margin-bottom:2px;}
+  .s-num{font-size:1.08rem; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em;}
+  .s-sub{font-size:.68rem; color:var(--muted); margin-top:1px;}
+  .pos{color:var(--good);} .neg{color:var(--bad);}
+  .rs-90{color:var(--cherry-strong);} .plan-b .rs-90{color:var(--indigo-strong);}
+
+  .legend{display:flex; flex-wrap:wrap; gap:12px; font-size:.7rem; color:var(--muted); margin-top:8px;}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .sw{width:11px; height:11px; border-radius:3px; display:inline-block;}
+
+  /* comparison */
+  .compare{margin-top:18px;}
+  table{width:100%; border-collapse:collapse; font-size:.85rem;}
+  th,td{padding:9px 10px; text-align:right; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums;}
+  th:first-child,td:first-child{text-align:left;}
+  thead th{font-size:.71rem; color:var(--muted); font-weight:600; letter-spacing:.04em;}
+  td.win{font-weight:800;}
+  .col-a{color:var(--cherry);} .col-b{color:var(--indigo);}
+  .row-note{font-size:.76rem; color:var(--muted); margin-top:10px;}
+  .footnote{font-size:.71rem; color:var(--muted); margin-top:24px; border-top:1px solid var(--line); padding-top:13px; max-width:820px;}
+  .footnote b{color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Dual Plan Simulator</div>
+  <h1>A안 · B안 계약 시뮬레이터</h1>
+  <p class="sub">같은 매출 가정 아래 두 안을 나란히 계산합니다. 트리거(연재 개시 3개월 내 누적 순매출 3,000만, 정산서 발생 기준)와 니어미스 유예는 공통, 전환은 각 안의 MG 상계 완료 후 초과분부터 90% 적용됩니다.</p>
+
+  <div class="grid">
+    <!-- inputs -->
+    <div class="card">
+      <h2>매출 가정 (공통)</h2>
+      <div class="field">
+        <div class="field-head"><label for="first">연재 첫 달 순매출</label><span class="val" id="firstVal"></span></div>
+        <input type="range" id="first" min="200" max="4000" step="100" value="1000">
+        <div class="hint">플랫폼 수수료 차감 후, 정산서 발생 기준</div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="growth">월 성장률</label><span class="val" id="growthVal"></span></div>
+        <input type="range" id="growth" min="-20" max="40" step="1" value="10">
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="start">런칭 시점 (계약 후)</label><span class="val" id="startVal"></span></div>
+        <input type="range" id="start" min="1" max="6" step="1" value="3">
+        <div class="hint">트리거 판정은 연재 개시일 기준으로 기산</div>
+      </div>
+      <div class="field">
+        <div class="field-head"><label for="horizon">시뮬레이션 기간</label><span class="val" id="horizonVal"></span></div>
+        <input type="range" id="horizon" min="6" max="36" step="1" value="24">
+      </div>
+      <details class="adv">
+        <summary>고급 설정 (트리거 파라미터)</summary>
+        <div class="field">
+          <div class="field-head"><label for="trig">트리거 금액</label><span class="val" id="trigVal"></span></div>
+          <input type="range" id="trig" min="1000" max="6000" step="250" value="3000">
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="win">판정 창 (연재 개시 후)</label><span class="val" id="winVal"></span></div>
+          <input type="range" id="win" min="2" max="6" step="1" value="3">
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="grace">니어미스 유예</label><span class="val" id="graceVal"></span></div>
+          <input type="range" id="grace" min="0" max="3" step="1" value="2">
+          <div class="hint">기한 시점 누적이 트리거의 90% 이상이면 연장 (1회)</div>
+        </div>
+      </details>
+    </div>
+
+    <!-- results -->
+    <div>
+      <div class="trigger-strip" id="triggerStrip">
+        <span class="t-badge" id="tBadge">—</span>
+        <span class="t-text" id="tText"></span>
+      </div>
+
+      <div class="plans">
+        <!-- Plan A -->
+        <div class="plan plan-a">
+          <div class="plan-head">
+            <span class="plan-name">A안</span>
+            <span class="plan-spec">MG 3,500만 · 기본 70%<br>T0 500 / T1 1,000 / T2 런칭 1,000 / T3 1,000</span>
+          </div>
+          <div class="plan-body">
+            <div class="stats">
+              <div class="stat"><div class="s-label">상계 완료 (누적 5,000만)</div><div class="s-num" id="aRecoup">—</div><div class="s-sub" id="aRecoupSub"></div></div>
+              <div class="stat"><div class="s-label">적용 구조</div><div class="s-num" id="aRS">—</div><div class="s-sub" id="aRSSub"></div></div>
+              <div class="stat"><div class="s-label">작가 총수입</div><div class="s-num" id="aAuthor">—</div></div>
+              <div class="stat"><div class="s-label">회사 순수익</div><div class="s-num" id="aCompany">—</div><div class="s-sub">최대 손실 −3,500만</div></div>
+            </div>
+            <div id="chartA"></div>
+          </div>
+        </div>
+
+        <!-- Plan B -->
+        <div class="plan plan-b">
+          <div class="plan-head">
+            <span class="plan-name">B안</span>
+            <span class="plan-spec">MG 2,500만 · 기본 80%<br>T0 500 / T1 1,000 / T2 1,000 (런칭 트랜치 없음)</span>
+          </div>
+          <div class="plan-body">
+            <div class="stats">
+              <div class="stat"><div class="s-label">상계 완료 (누적 3,125만)</div><div class="s-num" id="bRecoup">—</div><div class="s-sub" id="bRecoupSub"></div></div>
+              <div class="stat"><div class="s-label">적용 구조</div><div class="s-num" id="bRS">—</div><div class="s-sub" id="bRSSub"></div></div>
+              <div class="stat"><div class="s-label">작가 총수입</div><div class="s-num" id="bAuthor">—</div></div>
+              <div class="stat"><div class="s-label">회사 순수익</div><div class="s-num" id="bCompany">—</div><div class="s-sub">최대 손실 −2,500만</div></div>
+            </div>
+            <div id="chartB"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card compare">
+        <h2>기간 말 비교</h2>
+        <table>
+          <thead><tr><th>구분</th><th class="col-a">A안</th><th class="col-b">B안</th><th>차이 (A−B)</th></tr></thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+        <div class="row-note" id="cmpNote"></div>
+      </div>
+
+      <div class="footnote">
+        <b>공통 조항:</b> ① 트리거·유예 판정은 연재 개시일 기산, 정산서상 발생 기준 ② 트리거 충족 시에도 90%는 <b>MG 상계 완료 후 초과분부터</b> 적용 (전환월 자동 분할 정산) ③ 상계 기준은 기지급액이 아닌 MG 총액 ④ 90% 적용 범위 본편 텍스트 한정, 2차 사업권 회사 귀속 별도. 차트의 세로 점선은 트리거 판정 기한(유예 발동 시 연장 기한), 가로 점선은 트리거 금액·상계 완료선입니다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const inputs = ['first','growth','start','horizon','trig','win','grace'];
+
+  function fmtMan(v){
+    v = Math.round(v);
+    const neg = v < 0; v = Math.abs(v);
+    let s;
+    if (v >= 10000){
+      const eok = Math.floor(v/10000), man = Math.round(v%10000);
+      s = man > 0 ? eok + '억 ' + man.toLocaleString('ko-KR') + '만' : eok + '억';
+    } else s = v.toLocaleString('ko-KR') + '만';
+    return (neg ? '−' : '') + s;
+  }
+  const fmtM = f => f == null ? '미도달' : (f % 1 < 0.05 ? Math.round(f) + '개월 차' : f.toFixed(1) + '개월 차');
+
+  function readParams(){
+    return {
+      first:+$('first').value, growth:+$('growth').value/100, start:+$('start').value,
+      horizon:+$('horizon').value, trig:+$('trig').value, win:+$('win').value,
+      grace:+$('grace').value, nearRatio:0.9
+    };
+  }
+
+  // 공통 매출 시계열 + 트리거 판정
+  function buildSeries(p){
+    let cum=0, rows=[];
+    for (let m=1; m<=p.horizon; m++){
+      const rev = m>=p.start ? p.first*Math.pow(1+p.growth, m-p.start) : 0;
+      cum += rev;
+      rows.push({m, rev, cum});
+    }
+    const crossAt = target => {
+      let c=0;
+      for (const r of rows){
+        const prev=c; c=r.cum;
+        if (r.rev>0 && c>=target && prev<target) return (r.m-1)+(target-prev)/r.rev;
+      }
+      return null;
+    };
+    // 트리거: 연재 개시 후 win개월 = 계약 후 (start-1+win)개월 말
+    const deadline = p.start - 1 + p.win;
+    const cumAtDeadline = deadline>=1 && rows[Math.min(deadline,p.horizon)-1] ? rows[Math.min(deadline,p.horizon)-1].cum : 0;
+    const trigCross = crossAt(p.trig);
+    let verdict, effDeadline = deadline;
+    if (trigCross !== null && trigCross <= deadline) verdict = 'pass';
+    else if (p.grace>0 && cumAtDeadline >= p.nearRatio*p.trig && cumAtDeadline < p.trig){
+      effDeadline = deadline + p.grace;
+      verdict = (trigCross !== null && trigCross <= effDeadline) ? 'grace-pass' : 'grace-fail';
+    } else verdict = 'fail';
+    const passed = verdict==='pass' || verdict==='grace-pass';
+    return {rows, total:cum, crossAt, deadline, effDeadline, trigCross, verdict, passed, cumAtDeadline};
+  }
+
+  // 안별 손익
+  function evalPlan(p, S, MG, baseRS){
+    const thr = MG/baseRS;
+    const recoup = S.crossAt(thr);
+    const excess = Math.max(0, S.total - thr);
+    const postRS = S.passed ? 0.9 : baseRS;
+    const author = MG + postRS*excess;
+    const company = S.total - author;
+    return {thr, recoup, excess, postRS, author, company, MG, baseRS};
+  }
+
+  function drawChart(el, p, S, plan, color, tint){
+    const W=520, H=230, padL=58, padR=12, padT=24, padB=30;
+    const iw=W-padL-padR, ih=H-padT-padB;
+    const maxY = Math.max(S.total, plan.thr*1.2, p.trig*1.2)*1.06;
+    const x = m => padL + (m/p.horizon)*iw;
+    const y = v => padT + ih - (v/maxY)*ih;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+
+    // 판정 창 밴드
+    const bandEnd = Math.min(S.deadline, p.horizon);
+    svg += `<rect x="${x(Math.min(p.start-1,p.horizon))}" y="${padT}" width="${Math.max(0,x(bandEnd)-x(p.start-1))}" height="${ih}" fill="${tint}"/>`;
+    if (S.effDeadline > S.deadline){
+      const ge = Math.min(S.effDeadline, p.horizon);
+      svg += `<rect x="${x(bandEnd)}" y="${padT}" width="${Math.max(0,x(ge)-x(bandEnd))}" height="${ih}" fill="#FBF6EC"/>`;
+    }
+
+    // grid
+    for (let i=1;i<=3;i++){
+      const v = maxY*i/3;
+      svg += `<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="#E4E7EC"/>`;
+      svg += `<text x="${padL-7}" y="${y(v)+3}" text-anchor="end" font-size="9" fill="#6B7484">${fmtMan(v)}</text>`;
+    }
+    const step = p.horizon>24?6:(p.horizon>12?4:2);
+    for (let m=0;m<=p.horizon;m+=step)
+      svg += `<text x="${x(m)}" y="${H-10}" text-anchor="middle" font-size="9" fill="#6B7484">${m}개월</text>`;
+
+    // 트리거 금액선 + 상계 완료선
+    svg += `<line x1="${padL}" x2="${W-padR}" y1="${y(p.trig)}" y2="${y(p.trig)}" stroke="#B07A2E" stroke-width="1.2" stroke-dasharray="4 4"/>`;
+    svg += `<text x="${padL+4}" y="${y(p.trig)-4}" font-size="9" fill="#B07A2E" font-weight="600">트리거 ${fmtMan(p.trig)}</text>`;
+    svg += `<line x1="${padL}" x2="${W-padR}" y1="${y(plan.thr)}" y2="${y(plan.thr)}" stroke="#6B7484" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    svg += `<text x="${W-padR}" y="${y(plan.thr)-4}" text-anchor="end" font-size="9" fill="#6B7484" font-weight="600">상계선 ${fmtMan(plan.thr)}</text>`;
+
+    // 판정 기한 세로선
+    const dl = Math.min(S.effDeadline, p.horizon);
+    svg += `<line x1="${x(dl)}" x2="${x(dl)}" y1="${padT}" y2="${padT+ih}" stroke="#B07A2E" stroke-width="1" stroke-dasharray="2 3"/>`;
+
+    // 매출 곡선
+    let d = `M ${x(0)} ${y(0)}`;
+    S.rows.forEach(r => d += ` L ${x(r.m)} ${y(r.cum)}`);
+    svg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linejoin="round"/>`;
+
+    // 마커: 트리거 도달, 상계 완료
+    if (S.trigCross !== null && S.trigCross <= p.horizon)
+      svg += `<circle cx="${x(S.trigCross)}" cy="${y(p.trig)}" r="4.5" fill="#B07A2E" stroke="#fff" stroke-width="1.5"/>`;
+    if (plan.recoup !== null && plan.recoup <= p.horizon){
+      svg += `<circle cx="${x(plan.recoup)}" cy="${y(plan.thr)}" r="5" fill="${color}" stroke="#fff" stroke-width="2"/>`;
+      const lx = Math.min(Math.max(x(plan.recoup), padL+55), W-padR-70);
+      svg += `<text x="${lx}" y="${y(plan.thr)-10}" text-anchor="middle" font-size="9.5" fill="${color}" font-weight="700">상계 완료 ${fmtM(plan.recoup)}</text>`;
+    }
+    svg += `</svg>`;
+    el.innerHTML = svg;
+  }
+
+  function render(){
+    const p = readParams();
+    const S = buildSeries(p);
+    const A = evalPlan(p, S, 3500, 0.7);
+    const B = evalPlan(p, S, 2500, 0.8);
+
+    $('firstVal').textContent = fmtMan(p.first)+' 원';
+    $('growthVal').textContent = (p.growth>=0?'+':'')+Math.round(p.growth*100)+'% / 월';
+    $('startVal').textContent = p.start+'개월 차';
+    $('horizonVal').textContent = p.horizon+'개월';
+    $('trigVal').textContent = fmtMan(p.trig)+' 원';
+    $('winVal').textContent = p.win+'개월 내';
+    $('graceVal').textContent = p.grace>0 ? '+'+p.grace+'개월' : '없음';
+
+    // 트리거 스트립
+    const strip = $('triggerStrip');
+    strip.classList.remove('pass','grace','fail');
+    if (S.verdict==='pass'){
+      strip.classList.add('pass'); $('tBadge').textContent='트리거 통과';
+      $('tText').innerHTML = `연재 개시 ${p.win}개월 내(계약 ${S.deadline}개월 차) 누적 <b>${fmtMan(S.trigCross!==null?p.trig:0)}</b> 도달 — ${fmtM(S.trigCross)} · 양 안 모두 상계 완료 후 초과분부터 <b>90%</b> 적용`;
+    } else if (S.verdict==='grace-pass'){
+      strip.classList.add('grace'); $('tBadge').textContent='유예 후 통과';
+      $('tText').innerHTML = `기한 시점 누적 ${fmtMan(S.cumAtDeadline)} (트리거의 ${Math.round(S.cumAtDeadline/p.trig*100)}%) → 유예 +${p.grace}개월 발동, ${fmtM(S.trigCross)} 도달 · 상계 완료 후 초과분부터 <b>90%</b>`;
+    } else if (S.verdict==='grace-fail'){
+      strip.classList.add('fail'); $('tBadge').textContent='유예에도 미달';
+      $('tText').innerHTML = `유예 연장(계약 ${S.effDeadline}개월 차)에도 트리거 미도달 → 기본 요율 유지 (A안 70% · B안 80%)`;
+    } else {
+      strip.classList.add('fail'); $('tBadge').textContent='트리거 미달';
+      $('tText').innerHTML = `기한 시점 누적 ${fmtMan(S.cumAtDeadline)} (트리거의 ${Math.round(S.cumAtDeadline/p.trig*100)}%, 유예 요건 ${Math.round(p.nearRatio*100)}% 미만) → 기본 요율 유지 (A안 70% · B안 80%)`;
+    }
+
+    // 안별 카드
+    function fillPlan(prefix, plan){
+      $(prefix+'Recoup').textContent = plan.recoup!==null ? fmtM(plan.recoup) : '미도달';
+      $(prefix+'RecoupSub').textContent = plan.recoup===null ? '기간 말 누적 '+fmtMan(S.total) : '';
+      if (S.passed && plan.recoup!==null){
+        $(prefix+'RS').textContent = plan.baseRS*100+'% → 90%';
+        $(prefix+'RS').classList.add('rs-90');
+        $(prefix+'RSSub').textContent = '초과분 '+fmtMan(plan.excess)+'에 90% 적용';
+      } else {
+        $(prefix+'RS').textContent = plan.baseRS*100+'% 유지';
+        $(prefix+'RS').classList.remove('rs-90');
+        $(prefix+'RSSub').textContent = S.passed ? '상계 미완 (전환 대기)' : '트리거 미달';
+      }
+      $(prefix+'Author').textContent = fmtMan(plan.author);
+      const c = $(prefix+'Company');
+      c.textContent = fmtMan(plan.company);
+      c.classList.toggle('pos', plan.company>=0);
+      c.classList.toggle('neg', plan.company<0);
+    }
+    fillPlan('a', A);
+    fillPlan('b', B);
+
+    drawChart($('chartA'), p, S, A, '#7A2140', '#FBF3F6');
+    drawChart($('chartB'), p, S, B, '#2C3E6B', '#F1F4FB');
+
+    // 비교 표
+    const dA = A.author-B.author, dC = A.company-B.company;
+    const winA = (v,w)=> v>w?'win':'', cls = v=> v>=0?'pos':'neg';
+    $('cmpBody').innerHTML = `
+      <tr><td>기간 말 누적 순매출</td><td>${fmtMan(S.total)}</td><td>${fmtMan(S.total)}</td><td>—</td></tr>
+      <tr><td>작가 총수입</td><td class="${winA(A.author,B.author)}">${fmtMan(A.author)}</td><td class="${winA(B.author,A.author)}">${fmtMan(B.author)}</td><td class="${cls(dA)}">${dA>=0?'+':''}${fmtMan(dA)}</td></tr>
+      <tr><td>회사 순수익</td><td class="${winA(A.company,B.company)} ${cls(A.company)}">${fmtMan(A.company)}</td><td class="${winA(B.company,A.company)} ${cls(B.company)}">${fmtMan(B.company)}</td><td class="${cls(dC)}">${dC>=0?'+':''}${fmtMan(dC)}</td></tr>
+      <tr><td>회사 최대 손실 (매출 0)</td><td>−3,500만</td><td>−2,500만</td><td class="neg">−1,000만</td></tr>
+    `;
+    let note;
+    if (Math.abs(dA) < 100) note = '이 가정에서 작가 총수입은 두 안이 사실상 동일합니다. 결정 변수는 보장 규모(A)와 기본 요율(B)의 선호 차이입니다.';
+    else if (dA > 0) note = '이 가정에서 작가는 A안이 ' + fmtMan(dA) + ' 원 유리합니다 (보장 우위 구간).';
+    else note = '이 가정에서 작가는 B안이 ' + fmtMan(-dA) + ' 원 유리합니다 (기본 요율 우위 구간 — 트리거 미달·중간 성적 지대).';
+    $('cmpNote').textContent = note;
+  }
+
+  inputs.forEach(id => $(id).addEventListener('input', render));
+  render();
+})();
+</script>
+</body>
+</html>
